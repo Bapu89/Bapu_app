@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -9,524 +9,246 @@ import {
   StyleSheet,
   Modal,
   Alert,
-  StatusBar,
-} from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+} from 'react-native';
 
-const COLORS = {
-  primary: "#0F766E",
-  primaryDark: "#115E59",
-  accent: "#10B981",
-  bg: "#F8FAFC",
-  card: "#FFFFFF",
-  text: "#0F172A",
-  muted: "#64748B",
-  border: "#E2E8F0",
+const NETWORK_PREFIXES = {
+  MTN: ['0803', '0806', '0703', '0706', '0813', '0816', '0810', '0814', '0903', '0906', '0913', '0916'],
+  Airtel: ['0802', '0808', '0708', '0812', '0701', '0902', '0907', '0901', '0912'],
+  Glo: ['0805', '0807', '0705', '0815', '0811', '0905', '0915'],
+  '9mobile': ['0809', '0817', '0818', '0909', '0908'],
 };
 
-const API_BASE_URL = "https://bapu.com.ng/api";
-
-const NETWORKS = ["MTN", "Airtel", "Glo", "9mobile"];
-const PLAN_TYPES = ["SME", "Gifting", "Corporate"];
-
-const SAMPLE_PLANS = {
-  MTN: {
-    SME: [
-      { id: "mtn-sme-1", size: "1GB", validity: "30 Days", price: 300 },
-      { id: "mtn-sme-2", size: "2GB", validity: "30 Days", price: 600 },
-      { id: "mtn-sme-5", size: "5GB", validity: "30 Days", price: 1500 },
-    ],
-    Gifting: [
-      { id: "mtn-gif-1", size: "1.5GB", validity: "30 Days", price: 1000 },
-      { id: "mtn-gif-3", size: "3GB", validity: "30 Days", price: 1800 },
-    ],
-    Corporate: [
-      { id: "mtn-corp-1", size: "1GB", validity: "30 Days", price: 280 },
-      { id: "mtn-corp-3", size: "3GB", validity: "30 Days", price: 840 },
-    ],
-  },
-  Airtel: {
-    SME: [
-      { id: "air-sme-1", size: "1GB", validity: "30 Days", price: 310 },
-      { id: "air-sme-2", size: "2GB", validity: "30 Days", price: 620 },
-    ],
-    Gifting: [
-      { id: "air-gif-1", size: "1.5GB", validity: "30 Days", price: 1000 },
-      { id: "air-gif-4", size: "4.5GB", validity: "30 Days", price: 2000 },
-    ],
-    Corporate: [
-      { id: "air-corp-1", size: "1GB", validity: "30 Days", price: 290 },
-      { id: "air-corp-5", size: "5GB", validity: "30 Days", price: 1450 },
-    ],
-  },
-  Glo: {
-    SME: [{ id: "glo-sme-1", size: "1GB", validity: "14 Days", price: 290 }],
-    Gifting: [
-      { id: "glo-gif-1", size: "1.35GB", validity: "14 Days", price: 500 },
-      { id: "glo-gif-3", size: "2.9GB", validity: "30 Days", price: 1000 },
-    ],
-    Corporate: [{ id: "glo-corp-2", size: "2GB", validity: "30 Days", price: 580 }],
-  },
-  "9mobile": {
-    SME: [{ id: "9m-sme-1", size: "1GB", validity: "30 Days", price: 250 }],
-    Gifting: [{ id: "9m-gif-2", size: "2GB", validity: "30 Days", price: 1000 }],
-    Corporate: [{ id: "9m-corp-3", size: "3GB", validity: "30 Days", price: 750 }],
-  },
+const DATA_PLANS = {
+  MTN: [
+    { id: 'mtn-1', name: '1GB SME (30 Days)', price: 300 },
+    { id: 'mtn-2', name: '2GB SME (30 Days)', price: 600 },
+    { id: 'mtn-5', name: '5GB SME (30 Days)', price: 1500 },
+  ],
+  Airtel: [
+    { id: 'air-1', name: '1GB CG (30 Days)', price: 320 },
+    { id: 'air-2', name: '2GB CG (30 Days)', price: 640 },
+    { id: 'air-5', name: '5GB CG (30 Days)', price: 1600 },
+  ],
+  Glo: [
+    { id: 'glo-1', name: '1.05GB (14 Days)', price: 280 },
+    { id: 'glo-2', name: '2.9GB (30 Days)', price: 750 },
+    { id: 'glo-5', name: '5.8GB (30 Days)', price: 1450 },
+  ],
+  '9mobile': [
+    { id: '9m-1', name: '1.5GB (30 Days)', price: 350 },
+    { id: '9m-2', name: '3GB (30 Days)', price: 700 },
+    { id: '9m-5', name: '4.5GB (30 Days)', price: 1000 },
+  ],
 };
 
-function detectNetwork(phoneNumber) {
-  const cleaned = phoneNumber.replace(/\D/g, "");
-  const prefix = cleaned.startsWith("234")
-    ? "0" + cleaned.slice(3, 6)
-    : cleaned.slice(0, 4);
-
-  const mtn = ["0803", "0806", "0703", "0706", "0813", "0816", "0810", "0814", "0903", "0906", "0913", "0916"];
-  const airtel = ["0802", "0808", "0708", "0812", "0701", "0902", "0901", "0904", "0907", "0912"];
-  const glo = ["0805", "0807", "0705", "0815", "0811", "0905", "0915"];
-  const nineMobile = ["0809", "0818", "0817", "0909", "0908"];
-
-  if (mtn.includes(prefix)) return "MTN";
-  if (airtel.includes(prefix)) return "Airtel";
-  if (glo.includes(prefix)) return "Glo";
-  if (nineMobile.includes(prefix)) return "9mobile";
-  return null;
+function detectNetwork(phone) {
+  const digits = phone.replace(/\D/g, '');
+  const prefix = digits.slice(0, 4);
+  for (const [net, list] of Object.entries(NETWORK_PREFIXES)) {
+    if (list.includes(prefix)) return net;
+  }
+  return 'MTN';
 }
 
 export default function App() {
-  const [token, setToken] = useState(null);
-  const [isRegister, setIsRegister] = useState(false);
-
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
-
-  const [screen, setScreen] = useState("home");
   const [balance, setBalance] = useState(5000);
   const [hideBalance, setHideBalance] = useState(false);
-  const [walletModalVisible, setWalletModalVisible] = useState(false);
-
-  const [selectedNetwork, setSelectedNetwork] = useState("MTN");
-  const [selectedPlanType, setSelectedPlanType] = useState("SME");
-  const [selectedPlan, setSelectedPlan] = useState(null);
-  const [recipientPhone, setRecipientPhone] = useState("");
+  const [phone, setPhone] = useState('');
+  const [network, setNetwork] = useState('MTN');
+  const [planType, setPlanType] = useState('SME');
+  const [selectedPlan, setSelectedPlan] = useState(DATA_PLANS.MTN[0]);
   const [pinModalVisible, setPinModalVisible] = useState(false);
-  const [pin, setPin] = useState("");
+  const [pin, setPin] = useState('');
   const [receipt, setReceipt] = useState(null);
 
-  useEffect(() => {
-    AsyncStorage.getItem("userToken").then((savedToken) => {
-      if (savedToken) setToken(savedToken);
-    });
-  }, []);
-
-  const handlePhoneInput = (value) => {
-    setRecipientPhone(value);
-    const detected = detectNetwork(value);
-    if (detected) {
-      setSelectedNetwork(detected);
-      setSelectedPlan(null);
+  const handlePhoneChange = (value) => {
+    setPhone(value);
+    if (value.replace(/\D/g, '').length >= 4) {
+      const detected = detectNetwork(value);
+      setNetwork(detected);
+      setSelectedPlan(DATA_PLANS[detected][0]);
     }
   };
 
-  const handleAuth = async () => {
-    if (!username.trim() || !password.trim()) {
-      Alert.alert("Missing details", "Please enter your username/email and password.");
-      return;
-    }
-
-    try {
-      const endpoint = isRegister ? `${API_BASE_URL}/register` : `${API_BASE_URL}/login`;
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, email, phone, password }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        await AsyncStorage.setItem("userToken", data.token || "active_session");
-        setToken(data.token || "active_session");
-        if (data.balance !== undefined) setBalance(Number(data.balance));
-      } else {
-        await AsyncStorage.setItem("userToken", "preview_session");
-        setToken("preview_session");
-      }
-    } catch (err) {
-      await AsyncStorage.setItem("userToken", "preview_session");
-      setToken("preview_session");
-    }
+  const handleSelectNetwork = (net) => {
+    setNetwork(net);
+    setSelectedPlan(DATA_PLANS[net][0]);
   };
 
-  const handleLogout = async () => {
-    await AsyncStorage.removeItem("userToken");
-    setToken(null);
-    setScreen("home");
-  };
-
-  const startDataPurchase = () => {
-    const cleanPhone = recipientPhone.replace(/\D/g, "");
-    if (!selectedPlan) {
-      Alert.alert("Select a plan", "Please choose a data bundle first.");
+  const handleConfirmPurchase = () => {
+    if (phone.replace(/\D/g, '').length < 10) {
+      Alert.alert('Invalid Number', 'Enter a valid 11-digit Nigerian phone number.');
       return;
     }
-    if (cleanPhone.length < 10) {
-      Alert.alert("Invalid number", "Please enter a valid 10 or 11-digit phone number.");
-      return;
-    }
-    if (balance < selectedPlan.price) {
-      Alert.alert("Insufficient wallet", "Please fund your wallet before buying this plan.");
-      return;
-    }
-    setPin("");
+    setPin('');
     setPinModalVisible(true);
   };
 
-  const confirmPinAndVend = async () => {
-    if (pin.length < 4) {
-      Alert.alert("Enter PIN", "Please enter your 4-digit transaction PIN.");
+  const handlePinSubmit = () => {
+    if (pin.length !== 4) {
+      Alert.alert('PIN Required', 'Enter your 4-digit transaction PIN.');
       return;
     }
-
+    if (balance < selectedPlan.price) {
+      setPinModalVisible(false);
+      Alert.alert('Insufficient Balance', 'Your wallet balance is too low for this plan.');
+      return;
+    }
+    const newBalance = balance - selectedPlan.price;
+    setBalance(newBalance);
     setPinModalVisible(false);
-
-    const updatedBalance = balance - selectedPlan.price;
-    setBalance(updatedBalance);
-
     setReceipt({
-      ref: "BAPU-" + Date.now().toString().slice(-6),
-      network: selectedNetwork,
-      planType: selectedPlanType,
-      bundle: `${selectedPlan.size} (${selectedPlan.validity})`,
-      phone: recipientPhone,
+      ref: `BAPU-${Date.now().toString().slice(-6)}`,
+      network,
+      planType,
+      planName: selectedPlan.name,
+      phone,
       amount: selectedPlan.price,
-      status: "Successful",
-      date: new Date().toLocaleString(),
+      status: 'Successful',
     });
-
-    setSelectedPlan(null);
-    setRecipientPhone("");
   };
 
-  if (!token) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
-        <ScrollView contentContainerStyle={styles.authContainer}>
-          <View style={styles.brandHeader}>
-            <Text style={styles.brandTitle}>BAPU DATA</Text>
-            <Text style={styles.brandSubtitle}>
-              {isRegister ? "Create your account" : "Sign in to your account"}
-            </Text>
-          </View>
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <Text style={styles.brand}>Bapu Data</Text>
+          <Text style={styles.subtitle}>Instant VTU & Data Top-Up</Text>
+        </View>
 
-          <View style={styles.card}>
-            <View style={styles.tabRow}>
-              <TouchableOpacity
-                style={[styles.tabBtn, !isRegister && styles.activeTab]}
-                onPress={() => setIsRegister(false)}
-              >
-                <Text style={[styles.tabText, !isRegister && styles.activeTabText]}>Login</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.tabBtn, isRegister && styles.activeTab]}
-                onPress={() => setIsRegister(true)}
-              >
-                <Text style={[styles.tabText, isRegister && styles.activeTabText]}>Sign Up</Text>
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.label}>Username or Email</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Enter username or email"
-              placeholderTextColor={COLORS.muted}
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-            />
-
-            {isRegister && (
-              <>
-                <Text style={styles.label}>Email</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="you@example.com"
-                  placeholderTextColor={COLORS.muted}
-                  value={email}
-                  onChangeText={setEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
-
-                <Text style={styles.label}>Phone Number</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="080XXXXXXXX"
-                  placeholderTextColor={COLORS.muted}
-                  value={phone}
-                  onChangeText={setPhone}
-                  keyboardType="phone-pad"
-                />
-              </>
-            )}
-
-            <Text style={styles.label}>Password</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Enter password"
-              placeholderTextColor={COLORS.muted}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-
-            <TouchableOpacity style={styles.primaryBtn} onPress={handleAuth}>
-              <Text style={styles.primaryBtnText}>
-                {isRegister ? "Create Account" : "Sign In"}
-              </Text>
+        <View style={styles.walletCard}>
+          <View style={styles.walletTopRow}>
+            <Text style={styles.walletLabel}>Wallet Balance</Text>
+            <TouchableOpacity onPress={() => setHideBalance(!hideBalance)}>
+              <Text style={styles.toggleText}>{hideBalance ? 'Show' : 'Hide'}</Text>
             </TouchableOpacity>
           </View>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
+          <Text style={styles.walletAmount}>
+            {hideBalance ? '₦••••••' : `₦${balance.toLocaleString()}`}
+          </Text>
+        </View>
 
-  if (screen === "buyData") {
-    const plans = SAMPLE_PLANS[selectedNetwork]?.[selectedPlanType] || [];
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Buy Data</Text>
 
-    return (
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
-        <ScrollView contentContainerStyle={styles.dashboardContainer}>
-          <View style={styles.headerRow}>
-            <TouchableOpacity onPress={() => setScreen("home")} style={styles.backBtn}>
-              <Text style={styles.backBtnText}>← Back</Text>
-            </TouchableOpacity>
-            <Text style={styles.screenTitle}>Buy Data</Text>
-            <Text style={styles.miniBalance}>₦{balance.toLocaleString("en-NG")}</Text>
-          </View>
+          <Text style={styles.label}>Recipient Phone Number</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="0803 000 0000"
+            placeholderTextColor="#889993"
+            keyboardType="phone-pad"
+            maxLength={14}
+            value={phone}
+            onChangeText={handlePhoneChange}
+          />
 
-          <Text style={styles.sectionTitle}>1. Select Network</Text>
-          <View style={styles.rowWrap}>
-            {NETWORKS.map((net) => (
+          <Text style={styles.label}>Network</Text>
+          <View style={styles.row}>
+            {Object.keys(NETWORK_PREFIXES).map((net) => (
               <TouchableOpacity
                 key={net}
-                style={[styles.chip, selectedNetwork === net && styles.chipActive]}
-                onPress={() => {
-                  setSelectedNetwork(net);
-                  setSelectedPlan(null);
-                }}
+                style={[styles.chip, network === net && styles.chipActive]}
+                onPress={() => handleSelectNetwork(net)}
               >
-                <Text style={[styles.chipText, selectedNetwork === net && styles.chipTextActive]}>
+                <Text style={[styles.chipText, network === net && styles.chipTextActive]}>
                   {net}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          <Text style={styles.sectionTitle}>2. Plan Type</Text>
-          <View style={styles.rowWrap}>
-            {PLAN_TYPES.map((type) => (
+          <Text style={styles.label}>Plan Type</Text>
+          <View style={styles.row}>
+            {['SME', 'Gifting', 'Corporate'].map((type) => (
               <TouchableOpacity
                 key={type}
-                style={[styles.typeTab, selectedPlanType === type && styles.typeTabActive]}
-                onPress={() => {
-                  setSelectedPlanType(type);
-                  setSelectedPlan(null);
-                }}
+                style={[styles.chip, planType === type && styles.chipActive]}
+                onPress={() => setPlanType(type)}
               >
-                <Text style={[styles.typeTabText, selectedPlanType === type && styles.typeTabTextActive]}>
+                <Text style={[styles.chipText, planType === type && styles.chipTextActive]}>
                   {type}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          <Text style={styles.sectionTitle}>3. Choose Bundle</Text>
-          <View style={styles.grid}>
-            {plans.map((plan) => {
-              const active = selectedPlan?.id === plan.id;
-              return (
-                <TouchableOpacity
-                  key={plan.id}
-                  style={[styles.planCard, active && styles.planCardActive]}
-                  onPress={() => setSelectedPlan(plan)}
-                >
-                  <Text style={styles.planSize}>{plan.size}</Text>
-                  <Text style={styles.planValidity}>{plan.validity}</Text>
-                  <Text style={styles.planPrice}>₦{plan.price.toLocaleString("en-NG")}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          <Text style={styles.label}>Select Bundle</Text>
+          {(DATA_PLANS[network] || DATA_PLANS.MTN).map((item) => {
+            const active = selectedPlan?.id === item.id;
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={[styles.planRow, active && styles.planRowActive]}
+                onPress={() => setSelectedPlan(item)}
+              >
+                <Text style={[styles.planName, active && styles.planNameActive]}>
+                  {item.name}
+                </Text>
+                <Text style={[styles.planPrice, active && styles.planNameActive]}>
+                  ₦{item.price}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
 
-          <Text style={styles.sectionTitle}>4. Recipient Phone Number</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="08012345678 (auto-detects network)"
-            placeholderTextColor={COLORS.muted}
-            value={recipientPhone}
-            onChangeText={handlePhoneInput}
-            keyboardType="phone-pad"
-            maxLength={14}
-          />
-
-          <TouchableOpacity style={styles.primaryBtn} onPress={startDataPurchase}>
+          <TouchableOpacity style={styles.primaryBtn} onPress={handleConfirmPurchase}>
             <Text style={styles.primaryBtnText}>
-              {selectedPlan
-                ? `Continue • ₦${selectedPlan.price.toLocaleString("en-NG")}`
-                : "Select a Plan to Continue"}
+              Continue — ₦{selectedPlan.price}
             </Text>
           </TouchableOpacity>
-        </ScrollView>
+        </View>
+      </ScrollView>
 
-        <Modal
-          visible={pinModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setPinModalVisible(false)}
-        >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>Enter 4-Digit PIN</Text>
-              <Text style={styles.modalText}>
-                Confirm {selectedNetwork} {selectedPlan?.size} ({selectedPlanType}) for{" "}
-                {recipientPhone} at ₦{selectedPlan?.price}.
-              </Text>
-              <TextInput
-                style={[styles.input, styles.pinInput]}
-                placeholder="••••"
-                placeholderTextColor={COLORS.muted}
-                value={pin}
-                onChangeText={setPin}
-                keyboardType="number-pad"
-                maxLength={4}
-                secureTextEntry
-              />
-              <TouchableOpacity style={styles.primaryBtn} onPress={confirmPinAndVend}>
-                <Text style={styles.primaryBtnText}>Confirm Purchase</Text>
-              </TouchableOpacity>
+      <Modal visible={pinModalVisible} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Enter Transaction PIN</Text>
+            <Text style={styles.modalSub}>
+              Sending {selectedPlan.name} ({planType}) to {phone || 'recipient'}
+            </Text>
+            <TextInput
+              style={styles.pinInput}
+              placeholder="••••"
+              placeholderTextColor="#889993"
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={4}
+              value={pin}
+              onChangeText={setPin}
+            />
+            <View style={styles.modalActions}>
               <TouchableOpacity
                 style={styles.cancelBtn}
                 onPress={() => setPinModalVisible(false)}
               >
                 <Text style={styles.cancelBtnText}>Cancel</Text>
               </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
-
-        <Modal
-          visible={!!receipt}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setReceipt(null)}
-        >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>Transaction Receipt</Text>
-              {receipt && (
-                <View style={styles.receiptBox}>
-                  <Text style={styles.receiptRow}>Status: {receipt.status}</Text>
-                  <Text style={styles.receiptRow}>Reference: {receipt.ref}</Text>
-                  <Text style={styles.receiptRow}>Network: {receipt.network} ({receipt.planType})</Text>
-                  <Text style={styles.receiptRow}>Bundle: {receipt.bundle}</Text>
-                  <Text style={styles.receiptRow}>Recipient: {receipt.phone}</Text>
-                  <Text style={styles.receiptRow}>Amount: ₦{receipt.amount.toLocaleString("en-NG")}</Text>
-                  <Text style={styles.receiptRow}>Date: {receipt.date}</Text>
-                </View>
-              )}
-              <TouchableOpacity style={styles.primaryBtn} onPress={() => setReceipt(null)}>
-                <Text style={styles.primaryBtnText}>Done</Text>
+              <TouchableOpacity style={styles.confirmBtn} onPress={handlePinSubmit}>
+                <Text style={styles.primaryBtnText}>Pay ₦{selectedPlan.price}</Text>
               </TouchableOpacity>
             </View>
           </View>
-        </Modal>
-      </SafeAreaView>
-    );
-  }
-
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
-      <ScrollView contentContainerStyle={styles.dashboardContainer}>
-        <View style={styles.topBar}>
-          <View>
-            <Text style={styles.welcomeText}>Welcome back,</Text>
-            <Text style={styles.userTitle}>{username || "Member"}</Text>
-          </View>
-          <TouchableOpacity style={styles.logoutChip} onPress={handleLogout}>
-            <Text style={styles.logoutText}>Log out</Text>
-          </TouchableOpacity>
         </View>
+      </Modal>
 
-        <View style={styles.walletCard}>
-          <View style={styles.walletRow}>
-            <Text style={styles.walletLabel}>WALLET BALANCE</Text>
-            <TouchableOpacity onPress={() => setHideBalance(!hideBalance)}>
-              <Text style={styles.toggleText}>{hideBalance ? "Show" : "Hide"}</Text>
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.balanceText}>
-            {hideBalance
-              ? "₦ ••••••"
-              : `₦${Number(balance).toLocaleString("en-NG", { minimumFractionDigits: 2 })}`}
-          </Text>
-
-          <TouchableOpacity style={styles.fundBtn} onPress={() => setWalletModalVisible(true)}>
-            <Text style={styles.fundBtnText}>+ Fund Wallet</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={styles.sectionTitle}>Quick Services</Text>
-        <View style={styles.grid}>
-          <TouchableOpacity style={styles.serviceCard} onPress={() => setScreen("buyData")}>
-            <Text style={styles.serviceLabel}>Buy Data</Text>
-            <Text style={styles.serviceTag}>MTN • Airtel • Glo • 9mobile</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.serviceCard}
-            onPress={() => Alert.alert("Airtime", "Ready to add Airtime screen next!")}
-          >
-            <Text style={styles.serviceLabel}>Buy Airtime</Text>
-            <Text style={styles.serviceTag}>Instant Top-Up</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.serviceCard}
-            onPress={() => Alert.alert("Cable TV", "Ready to add Cable TV screen next!")}
-          >
-            <Text style={styles.serviceLabel}>Cable TV</Text>
-            <Text style={styles.serviceTag}>DSTV • GOTV • Startimes</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.serviceCard}
-            onPress={() => Alert.alert("Electricity", "Ready to add Electricity screen next!")}
-          >
-            <Text style={styles.serviceLabel}>Electricity</Text>
-            <Text style={styles.serviceTag}>Prepaid & Postpaid</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-
-      <Modal
-        visible={walletModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setWalletModalVisible(false)}
-      >
+      <Modal visible={Boolean(receipt)} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Fund Wallet</Text>
-            <Text style={styles.modalText}>
-              Transfer to your dedicated virtual account from your website dashboard for automatic funding.
-            </Text>
-            <TouchableOpacity style={styles.primaryBtn} onPress={() => setWalletModalVisible(false)}>
-              <Text style={styles.primaryBtnText}>Close</Text>
+            <Text style={styles.modalTitle}>Transaction Receipt</Text>
+            {receipt && (
+              <View style={styles.receiptBox}>
+                <Text style={styles.receiptLine}>Status: {receipt.status}</Text>
+                <Text style={styles.receiptLine}>Ref: {receipt.ref}</Text>
+                <Text style={styles.receiptLine}>
+                  Network: {receipt.network} ({receipt.planType})
+                </Text>
+                <Text style={styles.receiptLine}>Plan: {receipt.planName}</Text>
+                <Text style={styles.receiptLine}>Phone: {receipt.phone}</Text>
+                <Text style={styles.receiptLine}>Amount: ₦{receipt.amount}</Text>
+              </View>
+            )}
+            <TouchableOpacity style={styles.primaryBtn} onPress={() => setReceipt(null)}>
+              <Text style={styles.primaryBtnText}>Done</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -536,7 +258,116 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bg },
-  authContainer: { flexGrow: 1, justifyContent: "center", padding: 20 },
-  brandHeader: { alignItems: "center", marginBottom: 24 },
-  brandTitle: { fontSize: 28, fontWeight: "800", 
+  container: { flex: 1, backgroundColor: '#F3F7F5' },
+  content: { padding: 16, paddingBottom: 32 },
+  header: { marginBottom: 14 },
+  brand: { fontSize: 24, fontWeight: '700', color: '#065F46' },
+  subtitle: { fontSize: 13, color: '#4B5563', marginTop: 2 },
+  walletCard: {
+    backgroundColor: '#047857',
+    borderRadius: 16,
+    padding: 18,
+    marginBottom: 16,
+  },
+  walletTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  walletLabel: { color: '#D1FAE5', fontSize: 13, fontWeight: '600' },
+  toggleText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  walletAmount: { color: '#FFFFFF', fontSize: 30, fontWeight: '800', marginTop: 8 },
+  sectionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 12 },
+  label: { fontSize: 13, fontWeight: '600', color: '#374151', marginTop: 12, marginBottom: 6 },
+  input: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: '#111827',
+    backgroundColor: '#F9FAFB',
+  },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  chipActive: { backgroundColor: '#059669', borderColor: '#059669' },
+  chipText: { fontSize: 13, fontWeight: '600', color: '#374151' },
+  chipTextActive: { color: '#FFFFFF' },
+  planRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginTop: 8,
+  },
+  planRowActive: { backgroundColor: '#ECFDF5', borderColor: '#059669' },
+  planName: { fontSize: 14, fontWeight: '600', color: '#1F2937' },
+  planPrice: { fontSize: 14, fontWeight: '700', color: '#047857' },
+  planNameActive: { color: '#065F46' },
+  primaryBtn: {
+    backgroundColor: '#059669',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 18,
+  },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 20 },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 6 },
+  modalSub: { fontSize: 13, color: '#4B5563', marginBottom: 14 },
+  pinInput: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 20,
+    textAlign: 'center',
+    letterSpacing: 8,
+    color: '#111827',
+  },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+  },
+  cancelBtnText: { color: '#374151', fontWeight: '700' },
+  confirmBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: '#059669',
+    alignItems: 'center',
+  },
+  receiptBox: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 10,
+    padding: 12,
+    marginVertical: 10,
+    gap: 4,
+  },
+  receiptLine: { fontSize: 13, color: '#1F2937' },
+});
+  
