@@ -2,6 +2,7 @@
   "expo": {
     "name": "Bapu Data",
     "slug": "bapu-app",
+    "owner": "bapu89s-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
