@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Bapu Data",
-    "slug": "bapu-data",
+    "slug": "bapu-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -14,9 +14,8 @@
     },
     "extra": {
       "eas": {
-        "projectId": ""
+        "projectId": "874e8d07-abb0-4ff9-8620-d560d3619b30"
       }
     }
   }
 }
-
