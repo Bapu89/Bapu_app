@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "Bapu Data",
+    "slug": "bapu-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.bapu.dataapp",
+      "versionCode": 1
+    },
+    "extra": {
+      "apiBaseUrl": "https://bapu.com.ng/api"
+    }
+  }
+}
